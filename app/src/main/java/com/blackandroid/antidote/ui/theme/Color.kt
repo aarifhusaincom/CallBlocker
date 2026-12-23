@@ -1,4 +1,4 @@
-package ai.aaspas.callblocker.ui.theme
+package com.blackandroid.antidote.ui.theme
 
 import androidx.compose.ui.graphics.Color
 

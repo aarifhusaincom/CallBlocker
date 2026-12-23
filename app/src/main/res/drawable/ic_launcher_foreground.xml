@@ -1,40 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Outer Glow -->
-    <path
-        android:fillColor="#34D399"
-        android:fillAlpha="0.3"
-        android:pathData="M54,16 C74.4,16 91,32.6 91,53 C91,73.4 74.4,90 54,90 C33.6,90 17,73.4 17,53 C17,32.6 33.6,16 54,16 Z" />
+    <!-- Syringe Group (45 degree tilted and centered, scaled to fit safely within circular mask) -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="45"
+        android:scaleX="0.85"
+        android:scaleY="0.85">
 
-    <!-- Shield Base -->
-    <path
-        android:pathData="M54,20 C68,20 80,24 86,28 C86,48 80,72 54,88 C28,72 22,48 22,28 C28,24 40,20 54,20 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="54"
-                android:endY="88"
-                android:startX="54"
-                android:startY="20"
-                android:type="linear">
-                <item android:color="#065F46" android:offset="0.0" />
-                <item android:color="#022C22" android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
+        <!-- Neon Green Liquid inside Syringe -->
+        <path
+            android:fillColor="#2BFF00"
+            android:pathData="M45.5,50 L62.5,50 L62.5,64 C62.5,66 60,68 57,68 L51,68 C48,68 45.5,66 45.5,64 Z" />
 
-    <!-- Antidote / Shield Cross Symbol (representing cure/antidote) -->
-    <path
-        android:fillColor="#34D399"
-        android:pathData="M46,36 L62,36 L62,46 L72,46 L72,62 L62,62 L62,72 L46,72 L46,62 L36,62 L36,46 L46,46 Z" />
+        <!-- Syringe Barrel (White Outline) -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M45,40 L63,40 L63,64 C63,67 60.5,69 57,69 L51,69 C47.5,69 45,67 45,64 Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="3.2" />
 
-    <!-- Inner Core Shield / Cross Center -->
+        <!-- Measurement Markings (Ticks) -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M45,45 L50,45 M45,49 L51,49 M45,53 L50,53 M45,57 L51,57 M45,61 L50,61"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="2.4" />
+
+        <!-- Barrel Flange (Top Handle) -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M39,40 L69,40"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="3.5" />
+
+        <!-- Plunger Rod (Two parallel bars) -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M50.5,31 L53,31 L53,40 L50.5,40 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M55,31 L57.5,31 L57.5,40 L55,40 Z" />
+
+        <!-- Plunger Thumb Rest (Top Cap) -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M46,30 L62,30"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="3.5" />
+
+        <!-- Nozzle / Hub at bottom -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M50,69 L58,69 L58,73 C58,74 57.2,75 56.2,75 L51.8,75 C50.8,75 50,74 50,73 Z" />
+
+        <!-- Needle -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M52.8,75 L55.2,75 L54,86 Z" />
+    </group>
+
+    <!-- Falling Neon Green Drop (Bottom-Left, safely inside circular mask) -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M50,42 L58,42 L58,50 L66,50 L66,58 L58,58 L58,66 L50,66 L50,58 L42,58 L42,50 L50,50 Z" />
+        android:fillColor="#2BFF00"
+        android:pathData="M36,70 C36,70 39.5,74.5 39.5,77 C39.5,79 37.9,80.5 36,80.5 C34.1,80.5 32.5,79 32.5,77 C32.5,74.5 36,70 36,70 Z" />
+
 </vector>

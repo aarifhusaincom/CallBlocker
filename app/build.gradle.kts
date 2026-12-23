@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "ai.aaspas.callblocker"
+    namespace = "com.blackandroid.antidote"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -12,7 +12,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "ai.aaspas.callblocker"
+        applicationId = "com.blackandroid.antidote"
         minSdk = 30
         targetSdk = 37
         versionCode = 1
@@ -20,9 +20,20 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+///////////////////////
+    signingConfigs {
+        create("release") {
+            storeFile = file("keystorepath")
+            storePassword = "8890879707"
+            keyAlias = "key0"
+            keyPassword = "8890879707"
+        }
+    }
+
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = false
             }

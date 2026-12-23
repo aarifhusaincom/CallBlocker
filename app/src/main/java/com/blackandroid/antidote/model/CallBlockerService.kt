@@ -1,4 +1,4 @@
-package ai.aaspas.callblocker
+package com.blackandroid.antidote.model
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -29,12 +29,34 @@ class CallBlockerService : CallScreeningService() {
 
         CoroutineScope(Dispatchers.IO).launch {
             val settingsManager = SettingsManager(applicationContext)
+            val antidoteServiceEnabled = settingsManager.antidoteServiceFlow.first()
+
+            // Agar Master Service OFF hai, toh call allow karein
+            if (!antidoteServiceEnabled) {
+                respondToCall(callDetails, CallResponse.Builder().build())
+                return@launch
+            }
+
             val blockUnknown = settingsManager.blockUnknownFlow.first()
+            val blockSavedSeries = settingsManager.blockSavedSeriesFlow.first()
+            val savedSeriesList = settingsManager.savedSeriesListFlow.first()
             val showInLogs = settingsManager.showInLogsFlow.first()
+            val hangupCall = settingsManager.hangupCallFlow.first()
 
             var shouldBlock = false
 
-            if (blockUnknown) {
+            // 1. Check Block Saved Series
+            if (blockSavedSeries && !phoneNumber.isNullOrEmpty()) {
+                for (series in savedSeriesList) {
+                    if (series.isNotBlank() && phoneNumber.startsWith(series.trim())) {
+                        shouldBlock = true
+                        break
+                    }
+                }
+            }
+
+            // 2. Check Block Unknown Numbers
+            if (!shouldBlock && blockUnknown) {
                 if (phoneNumber.isNullOrEmpty()) {
                     shouldBlock = true
                 } else {
@@ -45,11 +67,14 @@ class CallBlockerService : CallScreeningService() {
             if (shouldBlock) {
                 val callNum = phoneNumber ?: "Private / Unknown"
                 settingsManager.recordBlockedCall(callNum)
-                showBlockedNotification(applicationContext, callNum)
+
+                if (showInLogs) {
+                    showBlockedNotification(applicationContext, callNum)
+                }
 
                 val response = CallResponse.Builder()
                     .setDisallowCall(true)
-                    .setRejectCall(true)
+                    .setRejectCall(hangupCall)
                     .setSkipCallLog(!showInLogs)
                     .setSkipNotification(!showInLogs)
                     .build()
@@ -104,7 +129,7 @@ class CallBlockerService : CallScreeningService() {
         }
 
         val notification = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(android.R.drawable.ic_menu_close_clear_cancel)
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentTitle("Call Blocked 🚫")
             .setContentText("Blocked spam/unknown call from: $number")
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
