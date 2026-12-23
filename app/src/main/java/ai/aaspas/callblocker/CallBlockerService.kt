@@ -1,13 +1,15 @@
 package ai.aaspas.callblocker
 
-//package com.example.callblocker
-
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.telecom.Call
 import android.telecom.CallScreeningService
+import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -19,14 +21,12 @@ class CallBlockerService : CallScreeningService() {
 
     override fun onScreenCall(callDetails: Call.Details) {
         if (callDetails.callDirection != Call.Details.DIRECTION_INCOMING) {
-            // Outgoing calls ko allow karein
             respondToCall(callDetails, CallResponse.Builder().build())
             return
         }
 
         val phoneNumber = callDetails.handle?.schemeSpecificPart
 
-        // DataStore se settings read karne ke liye Coroutine launch karein
         CoroutineScope(Dispatchers.IO).launch {
             val settingsManager = SettingsManager(applicationContext)
             val blockUnknown = settingsManager.blockUnknownFlow.first()
@@ -36,32 +36,31 @@ class CallBlockerService : CallScreeningService() {
 
             if (blockUnknown) {
                 if (phoneNumber.isNullOrEmpty()) {
-                    shouldBlock = true // Private ya hidden number
+                    shouldBlock = true
                 } else {
-                    // Check karein ki number contacts mein hai ya nahi
                     shouldBlock = !contactExists(applicationContext, phoneNumber)
                 }
             }
 
             if (shouldBlock) {
+                val callNum = phoneNumber ?: "Private / Unknown"
+                settingsManager.recordBlockedCall(callNum)
+                showBlockedNotification(applicationContext, callNum)
+
                 val response = CallResponse.Builder()
-                    .setDisallowCall(true)      // Call cut karein
-                    .setRejectCall(true)        // Reject karein
-                    .setSkipCallLog(!showInLogs) // Agar "Show in logs" false hai, toh log skip karein
-                    .setSkipNotification(!showInLogs)  // Notification hide karein
+                    .setDisallowCall(true)
+                    .setRejectCall(true)
+                    .setSkipCallLog(!showInLogs)
+                    .setSkipNotification(!showInLogs)
                     .build()
 
                 respondToCall(callDetails, response)
-                ///////////////////////////////////
-                // OnePlus aur custom OEMs ke liye manual Call Log deletion
+
                 if (!showInLogs && !phoneNumber.isNullOrEmpty()) {
-                    // Thoda wait karein (1.5 sec) taaki system pehle log me add kar le
                     delay(1500.milliseconds)
                     deleteCallLog(applicationContext, phoneNumber)
                 }
-                ///////////////////////////////////
             } else {
-                // Call allow karein
                 val response = CallResponse.Builder().build()
                 respondToCall(callDetails, response)
             }
@@ -78,12 +77,9 @@ class CallBlockerService : CallScreeningService() {
         return false
     }
 
-    ////////////////////////////////////////////////////////////
-    // Call log manually delete karne ka function
     private fun deleteCallLog(context: Context, number: String) {
         try {
             val uri = CallLog.Calls.CONTENT_URI
-            // Number match karke last entry delete karein
             val selection = "${CallLog.Calls.NUMBER} = ?"
             val selectionArgs = arrayOf(number)
             context.contentResolver.delete(uri, selection, selectionArgs)
@@ -91,5 +87,34 @@ class CallBlockerService : CallScreeningService() {
             e.printStackTrace()
         }
     }
-    ////////////////////////////////////////////////////////////
+
+    private fun showBlockedNotification(context: Context, number: String) {
+        val channelId = "call_blocker_channel"
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                channelId,
+                "Blocked Calls",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Notifications for calls blocked by Call Blocker"
+            }
+            notificationManager.createNotificationChannel(channel)
+        }
+
+        val notification = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(android.R.drawable.ic_menu_close_clear_cancel)
+            .setContentTitle("Call Blocked 🚫")
+            .setContentText("Blocked spam/unknown call from: $number")
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .build()
+
+        try {
+            notificationManager.notify(System.currentTimeMillis().toInt(), notification)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
 }

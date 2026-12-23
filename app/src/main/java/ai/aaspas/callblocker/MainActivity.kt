@@ -1,30 +1,37 @@
 package ai.aaspas.callblocker
 
-//package com.example.callblocker
-
 import android.app.role.RoleManager
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import ai.aaspas.callblocker.SettingsManager
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
 
     private lateinit var settingsManager: SettingsManager
 
-    // Default Caller ID Role Request
     private val roleRequestLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -39,24 +46,36 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         settingsManager = SettingsManager(this)
 
-        requestRole() // App open hote hi Role request karein
-//        requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 100)
-// Nayi permissions request karein
-//        requestPermissionsLauncher.launch(
-//            arrayOf(
-//                android.Manifest.permission.READ_CONTACTS,
-//                android.Manifest.permission.READ_CALL_LOG,
-//                android.Manifest.permission.WRITE_CALL_LOG
-//            )
-//        )
+        requestRole()
 
-        requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS,
-               android.Manifest.permission.READ_CALL_LOG,
-               android.Manifest.permission.WRITE_CALL_LOG), 100)
+        val permissions = mutableListOf(
+            android.Manifest.permission.READ_CONTACTS,
+            android.Manifest.permission.READ_CALL_LOG,
+            android.Manifest.permission.WRITE_CALL_LOG
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            permissions.add(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+        requestPermissions(permissions.toTypedArray(), 100)
+
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    CallBlockerScreen(settingsManager)
+            val darkTheme = isSystemInDarkTheme()
+            val context = LocalContext.current
+            val colorScheme = when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+                    if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+                }
+                darkTheme -> darkColorScheme()
+                else -> lightColorScheme()
+            }
+
+            MaterialTheme(colorScheme = colorScheme) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    FuturisticMainScreen(settingsManager)
                 }
             }
         }
@@ -73,60 +92,314 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CallBlockerScreen(settingsManager: SettingsManager) {
+fun FuturisticMainScreen(settingsManager: SettingsManager) {
     val coroutineScope = rememberCoroutineScope()
+    var selectedTab by remember { mutableIntStateOf(0) }
 
-    // DataStore se state collect karein
     val isBlockUnknown by settingsManager.blockUnknownFlow.collectAsState(initial = false)
     val isShowInLogs by settingsManager.showInLogsFlow.collectAsState(initial = false)
+    val blockedCount by settingsManager.blockedCountFlow.collectAsState(initial = 0)
+    val blockedLogs by settingsManager.blockedLogsFlow.collectAsState(initial = emptyList())
 
+    Scaffold(
+        topBar = {
+            LargeTopAppBar(
+                title = {
+                    Text(
+                        text = "Antidote",
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
+            )
+        },
+        bottomBar = {
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                NavigationBarItem(
+                    icon = { Icon(Icons.Default.Security, contentDescription = null) },
+                    label = { Text("Protection") },
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 }
+                )
+                NavigationBarItem(
+                    icon = { Icon(Icons.Default.History, contentDescription = null) },
+                    label = { Text("Blocked Logs ($blockedCount)") },
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 }
+                )
+            }
+        }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            when (selectedTab) {
+                0 -> ProtectionDashboard(
+                    isBlockUnknown = isBlockUnknown,
+                    isShowInLogs = isShowInLogs,
+                    blockedCount = blockedCount,
+                    onBlockUnknownChanged = {
+                        coroutineScope.launch { settingsManager.setBlockUnknown(it) }
+                    },
+                    onShowInLogsChanged = {
+                        coroutineScope.launch { settingsManager.setShowInLogs(it) }
+                    }
+                )
+                1 -> BlockedLogsScreen(blockedLogs = blockedLogs)
+            }
+        }
+    }
+}
+
+@Composable
+fun ProtectionDashboard(
+    isBlockUnknown: Boolean,
+    isShowInLogs: Boolean,
+    blockedCount: Int,
+    onBlockUnknownChanged: (Boolean) -> Unit,
+    onShowInLogsChanged: (Boolean) -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(text = "Call Blocker Settings", style = MaterialTheme.typography.headlineMedium)
-        Spacer(modifier = Modifier.height(32.dp))
-
-        // Block Unknown Switch
-        Row(
+        // Expressive Status Banner Card
+        Surface(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            shape = RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.primaryContainer,
+            tonalElevation = 4.dp
         ) {
-            Text(text = "Block Unknown Numbers", style = MaterialTheme.typography.bodyLarge)
-            Switch(
-                checked = isBlockUnknown,
-                onCheckedChange = { isChecked ->
-                    coroutineScope.launch {
-                        settingsManager.setBlockUnknown(isChecked)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Protection Active",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Total $blockedCount spam calls intercepted",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        )
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Security,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary
+                        )
                     }
                 }
-            )
+            }
         }
-//        Text(text = "Block Unknown is : $isBlockUnknown ", style = MaterialTheme.typography.bodyLarge)
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = "AI Call Screening Controls",
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            ),
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+
+        // Expressive Setting Card 1
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Block Unknown Numbers",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Automatically reject private & unsaved callers",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    )
+                }
+                Switch(
+                    checked = isBlockUnknown,
+                    onCheckedChange = onBlockUnknownChanged
+                )
+            }
+        }
+
+        // Expressive Setting Card 2
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Show in Call Logs",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Keep rejected calls in device call history",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    )
+                }
+                Switch(
+                    checked = isShowInLogs,
+                    onCheckedChange = onShowInLogsChanged
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun BlockedLogsScreen(blockedLogs: List<BlockedCallRecord>) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp)
+    ) {
+        Text(
+            text = "Blocked Call History",
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.Bold
+            )
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Chronological list of intercepted spam calls",
+            style = MaterialTheme.typography.bodyMedium.copy(
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Show in Logs Switch
+        if (blockedLogs.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "No blocked calls yet ✨",
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
+            }
+        } else {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(blockedLogs) { record ->
+                    BlockedCallItem(record = record)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun BlockedCallItem(record: BlockedCallRecord) {
+    val dateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault())
+    val dateString = dateFormat.format(Date(record.timestamp))
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 2.dp
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "Show Blocked Calls in Logs", style = MaterialTheme.typography.bodyLarge)
-            Switch(
-                checked = isShowInLogs,
-                onCheckedChange = { isChecked ->
-                    coroutineScope.launch {
-                        settingsManager.setShowInLogs(isChecked)
-                    }
-                }
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = record.phoneNumber,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = dateString,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.errorContainer
+            ) {
+                Text(
+                    text = "${record.count}x Blocked",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    ),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
         }
-//        Text(text = "Show Blocked Logs is : $isShowInLogs", style = MaterialTheme.typography.bodyLarge)
     }
 }
