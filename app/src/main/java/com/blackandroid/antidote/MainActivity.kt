@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,7 +29,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import com.blackandroid.antidote.model.SettingsManager
-import com.blackandroid.antidote.ui.AboutDeveloperScreen
 import com.blackandroid.antidote.ui.BlockedLogsScreen
 import com.blackandroid.antidote.ui.ProtectionDashboard
 import com.blackandroid.antidote.ui.SeriesManagementScreen
@@ -60,8 +58,7 @@ class MainActivity : ComponentActivity() {
 
         val permissions = mutableListOf(
             android.Manifest.permission.READ_CONTACTS,
-            android.Manifest.permission.READ_CALL_LOG,
-            android.Manifest.permission.WRITE_CALL_LOG
+            android.Manifest.permission.READ_CALL_LOG
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             permissions.add(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -169,7 +166,6 @@ fun FuturisticMainScreen(viewModel: AntidoteViewModel) {
                             )
                             1 -> SeriesManagementScreen(viewModel = viewModel)
                             2 -> BlockedLogsScreen(blockedLogs = blockedLogs)
-                            3 -> AboutDeveloperScreen()
                         }
                     }
                 }
@@ -208,13 +204,6 @@ fun FuturisticMainScreen(viewModel: AntidoteViewModel) {
                             label = { Text("Logs (${blockedCount})") },
                             selected = selectedTab == 2,
                             onClick = { selectedTab = 2 }
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        NavigationRailItem(
-                            icon = { Icon(Icons.Default.Info, contentDescription = null) },
-                            label = { Text("About") },
-                            selected = selectedTab == 3,
-                            onClick = { selectedTab = 3 }
                         )
                         Spacer(modifier = Modifier.height(24.dp))
                     }
@@ -261,12 +250,6 @@ fun FuturisticMainScreen(viewModel: AntidoteViewModel) {
                         selected = selectedTab == 2,
                         onClick = { selectedTab = 2 }
                     )
-                    NavigationBarItem(
-                        icon = { Icon(Icons.Default.Info, contentDescription = null) },
-                        label = { Text("About") },
-                        selected = selectedTab == 3,
-                        onClick = { selectedTab = 3 }
-                    )
                 }
             }
         ) { paddingValues ->
@@ -298,7 +281,6 @@ fun FuturisticMainScreen(viewModel: AntidoteViewModel) {
                         )
                         1 -> SeriesManagementScreen(viewModel = viewModel)
                         2 -> BlockedLogsScreen(blockedLogs = blockedLogs)
-                        3 -> AboutDeveloperScreen()
                     }
                 }
             }
