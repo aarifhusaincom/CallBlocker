@@ -84,6 +84,8 @@ class CallBlockerService : CallScreeningService() {
                 if (!showInLogs && !phoneNumber.isNullOrEmpty()) {
                     delay(1500.milliseconds)
                     deleteCallLog(applicationContext, phoneNumber)
+                    delay(1500.milliseconds)
+                    deleteCallLog(applicationContext, phoneNumber)
                 }
             } else {
                 val response = CallResponse.Builder().build()
@@ -105,9 +107,15 @@ class CallBlockerService : CallScreeningService() {
     private fun deleteCallLog(context: Context, number: String) {
         try {
             val uri = CallLog.Calls.CONTENT_URI
-            val selection = "${CallLog.Calls.NUMBER} = ?"
-            val selectionArgs = arrayOf(number)
-            context.contentResolver.delete(uri, selection, selectionArgs)
+            // 1. Exact match deletion
+            context.contentResolver.delete(uri, "${CallLog.Calls.NUMBER} = ?", arrayOf(number))
+
+            // 2. Normalized / End-with match (handling country code prefixes like +91)
+            val cleanNumber = number.filter { it.isDigit() }
+            if (cleanNumber.length >= 10) {
+                val last10 = cleanNumber.takeLast(10)
+                context.contentResolver.delete(uri, "${CallLog.Calls.NUMBER} LIKE ?", arrayOf("%$last10"))
+            }
         } catch (e: Exception) {
             e.printStackTrace()
         }
